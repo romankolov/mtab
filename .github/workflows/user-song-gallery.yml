@@ -1,0 +1,132 @@
+# Manual showcase run for the three user-authorized 12-second recordings.
+# The compact excerpts are committed with public-upload permission; full
+# recordings remain outside the repository. Checkpoint weights are never stored.
+name: User-song sample galleries
+
+on:
+  workflow_dispatch:
+    inputs:
+      size:
+        description: MuScriptor model variant
+        type: choice
+        options: [small, large]
+        default: small
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  gallery:
+    name: Three user-song galleries (${{ inputs.size || 'small' }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the required secret
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          if [ -z "$HF_TOKEN" ]; then
+            echo "::error::HF_TOKEN repository secret is required to fetch the gated checkpoint."
+            exit 1
+          fi
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+                      /usr/local/share/boost "$AGENT_TOOLSDIRECTORY" || true
+          df -h /
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+
+      - name: Build the CLI
+        run: cargo build --release --locked -p mtab-cli
+
+      - name: Fetch and inspect the checkpoint
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          MODEL_SIZE: ${{ inputs.size || 'small' }}
+        run: |
+          python3 samples/showcase/fetch_weights.py --size "$MODEL_SIZE" --out "$RUNNER_TEMP/weights"
+          ./target/release/mtab inspect-weights "$RUNNER_TEMP/weights/muscriptor-$MODEL_SIZE.safetensors"
+
+      - name: Generate one standard gallery per recording
+        env:
+          MODEL_SIZE: ${{ inputs.size || 'small' }}
+        run: |
+          set +e
+          failed=0
+          for spec in \
+            "hotel-california samples/showcase/audio/user-songs/hotel-california-12s.wav" \
+            "spanish-dance-no-2 samples/showcase/audio/user-songs/spanish-dance-no-2-12s.wav" \
+            "take-me-to-church samples/showcase/audio/user-songs/take-me-to-church-12s.wav"; do
+            name="${spec%% *}"
+            audio="${spec#* }"
+            out="samples/showcase/output/user-songs/$name"
+            echo "=== Gallery: $name ==="
+            python3 samples/showcase/generate_gallery.py \
+              --binary target/release/mtab \
+              --audio "$audio" \
+              --weights "$RUNNER_TEMP/weights/muscriptor-$MODEL_SIZE.safetensors" \
+              --size "$MODEL_SIZE" \
+              --out "$out" \
+              --max-gen-len 2000
+            status=$?
+            if [ "$status" -ne 0 ]; then
+              echo "::warning::Gallery orchestration exited $status for $name"
+              failed=1
+            fi
+          done
+          echo "GALLERY_SCRIPT_FAILURE=$failed" >> "$GITHUB_ENV"
+
+      - name: Summarize the three runs
+        if: always()
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          from pathlib import Path
+          print("## User-song sample galleries\n")
+          print("These are showcase transcriptions of the committed 12-second excerpts; they are separate from the tab-calibrated development comparisons.\n")
+          for name in ("hotel-california", "spanish-dance-no-2", "take-me-to-church"):
+              path = Path("samples/showcase/output/user-songs") / name / "summary.json"
+              print(f"### {name.replace('-', ' ').title()}\n")
+              if not path.exists():
+                  print("No gallery summary was produced.\n")
+                  continue
+              data = json.loads(path.read_text())
+              print("| Demo | Result | Runtime | Files |\n| --- | --- | ---: | --- |")
+              for demo in data["demos"]:
+                  status = "ok" if demo["status"] == 0 else f"exit {demo['status']}"
+                  seconds = f"{demo['seconds']:.1f}s" if demo["seconds"] else "—"
+                  files = ", ".join(demo["outputs"]) or "—"
+                  print(f"| {demo['title']} | {status} | {seconds} | {files} |")
+              print()
+          PY
+
+      - name: Upload the galleries
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: user-song-galleries-${{ inputs.size || 'small' }}
+          path: |
+            samples/showcase/output/user-songs
+            !samples/showcase/output/user-songs/**/*.safetensors
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Verify no checkpoint weights were included
+        if: always()
+        run: |
+          if find samples/showcase/output/user-songs -name '*.safetensors' | grep -q .; then
+            echo "::error::checkpoint weights were written into the gallery artifact"
+            exit 1
+          fi
+          echo "No checkpoint weights in gallery outputs."
