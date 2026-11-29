@@ -1,0 +1,82 @@
+{
+  "schema": "mtab.guitarset-grouped-validation-summary.v1",
+  "warning": "Development evidence only. The split is grouped by tune, but sessions 00-02 are shared between train and validation, GuitarSet has been used in previous work, and the pretrained checkpoint training corpus is not established here. The crossed heldout is not blind. This is not an independent benchmark claim.",
+  "provenance": {
+    "split_manifest": "eval/guitarset-grouped-split-v1.json",
+    "split_manifest_sha256": "137d3e8b695f2f86ab5caa736cb0273a199ca083f17e72459c0f20d78069efd8",
+    "validation_audio_manifest_sha256": "59100e2bda7a0d6b3a6402650df91b42f029d45c6815b50120b7c9c66be20ee0",
+    "checkpoint_sha256": "bbd482c786b895cf7d8f44185073d951adae2ebb8a66f82ca84cd1f84569549c",
+    "audio_manifest_entries": 30,
+    "evaluated_worktree_commit": "dad33f4",
+    "note": "The run used the local working tree/build; a source diff was present. This is recorded as a development run, not a clean release result."
+  },
+  "conditional_oracle_note_fingering": {
+    "train_recordings": 120,
+    "train_reference_notes": 22724,
+    "validation_recordings": 30,
+    "validation_playable_reference_notes": 5960,
+    "scope": "Supplied reference pitches, onsets and durations; predicts string only. Fret follows from pitch and string in standard tuning. Does not evaluate note detection.",
+    "single_note_classifier": {
+      "lowest_fret_legal_string": {
+        "correct": 3122,
+        "micro_accuracy": 0.5238255033557047,
+        "macro_recording_accuracy": 0.44232646278609467
+      },
+      "context_only": {
+        "correct": 4741,
+        "micro_accuracy": 0.7954697986577182,
+        "macro_recording_accuracy": 0.7526123100661454,
+        "recordings_at_or_above_80_percent": 13
+      },
+      "audio_only": {
+        "correct": 2612,
+        "micro_accuracy": 0.438255033557047,
+        "macro_recording_accuracy": 0.44493548638963293
+      },
+      "audio_plus_context": {
+        "correct": 4648,
+        "micro_accuracy": 0.7798657718120805,
+        "macro_recording_accuracy": 0.7439693806688332,
+        "recordings_at_or_above_80_percent": 12
+      }
+    },
+    "production_solver_partial": {
+      "assigned_notes": 5949,
+      "reference_notes": 5960,
+      "coverage": 0.9981543624161074,
+      "baseline": {
+        "correct_positions": 4643,
+        "assigned_accuracy": 0.780467305429484,
+        "exact_position_f1": 0.779746410277941
+      },
+      "context_lambda_0_25": {
+        "correct_positions": 5143,
+        "assigned_accuracy": 0.8645150445453017,
+        "exact_position_f1": 0.8637165169197666
+      },
+      "audio_plus_context_lambda_0_50": {
+        "correct_positions": 5138,
+        "assigned_accuracy": 0.8636745671541435,
+        "exact_position_f1": 0.8628768158535561
+      },
+      "warning": "All counts are conditional on oracle reference notes and are not end-to-end audio-to-tab F1."
+    }
+  },
+  "end_to_end_audio_to_tab": {
+    "recordings": 30,
+    "excerpt_seconds": 10,
+    "failed_entries": 0,
+    "settings": "MuScriptor small, greedy seed 0, max generation length 2000, standard tuning, capo 0, partial fingering; no source separation.",
+    "matching": "50 ms note onset tolerance; same MIDI and exact string for tab+onset.",
+    "metrics": {
+      "multi_pitch_frame_f1": 0.7372,
+      "tab_position_frame_f1": 0.5368,
+      "pitch_onset_note_f1": 0.7601,
+      "pitch_onset_offset_note_f1": 0.435,
+      "tab_onset_note_f1": 0.5728,
+      "tab_onset_offset_note_f1": 0.3555
+    },
+    "report": "/home/user/work/gs/generalization-v1/end-to-end-validation.md",
+    "note": "The end-to-end excerpts and oracle-note conditional probe are not identical temporal windows. Do not subtract these scores as a formal error decomposition."
+  }
+}
